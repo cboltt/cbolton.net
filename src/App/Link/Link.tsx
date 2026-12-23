@@ -1,4 +1,4 @@
-import styles from "./Link.module.scss";
+import styles from "./Link.module.css";
 
 interface Props {
   inline?: boolean;

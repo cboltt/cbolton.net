@@ -1,5 +1,3 @@
-@import 'src/styles/_definitions';
-
 .Link {
   text-decoration: underline;
   color: var(--link-color);
@@ -39,7 +37,7 @@
   text-underline-offset: 1px;
   font-weight: 700;
 
-  @include for-three-column-up {
+  @media (min-width: 800px) {
     text-decoration: none;
   }
 }

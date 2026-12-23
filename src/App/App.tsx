@@ -1,4 +1,4 @@
-import styles from "./App.module.scss";
+import styles from "./App.module.css";
 
 import headerData from "../data/header.json";
 import Link from "./Link";

@@ -1,13 +1,13 @@
 import { useMemo, useState, useEffect, useCallback, useRef } from "react";
 import Bolt from "../Bolt";
-import styles from "./BoltGrid.module.scss";
+import styles from "./BoltGrid.module.css";
 
 // =============================================================================
 // Configuration
 // =============================================================================
 
 const CONFIG = {
-  // Grid sizing (must match SCSS $bolt-size-min and gaps)
+  // Grid sizing (must match the sizes in BoltGrid.module.css)
   grid: {
     boltSizePx: 48,
     gapPx: 16,

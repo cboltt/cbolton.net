@@ -1,14 +1,13 @@
 import { defineConfig } from "vite";
-import react from "@vitejs/plugin-react-swc";
+import react from "@vitejs/plugin-react";
 import { htmlPrerender } from "vite-plugin-html-prerender";
-import path from "path";
 
 // https://vitejs.dev/config/
 export default defineConfig({
   plugins: [
     react(),
     htmlPrerender({
-      staticDir: path.join(__dirname, "dist"),
+      staticDir: new URL("dist", import.meta.url).pathname,
       routes: ["/"],
     }),
   ],

@@ -69,7 +69,7 @@ export default function BoltGrid() {
     new Set()
   );
   const [trailBolts, setTrailBolts] = useState<Set<number>>(new Set());
-  const trailTimeouts = useRef<Map<number, NodeJS.Timeout>>(new Map());
+  const trailTimeouts = useRef<Map<number, ReturnType<typeof setTimeout>>>(new Map());
 
   const bolts = useMemo(() => {
     return Array.from({ length: boltCount }, (_, i) => ({ id: i }));

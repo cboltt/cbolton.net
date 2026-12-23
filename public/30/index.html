@@ -1,0 +1,159 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="robots" content="noindex, nofollow, noarchive, nosnippet, noimageindex" />
+    <meta name="referrer" content="no-referrer" />
+    <meta name="theme-color" content="#8f6430" />
+    <link rel="icon" href="/favicon.ico" />
+    <title>Knock knock</title>
+    <style>
+      :root {
+        color-scheme: light;
+        --line: #d6d3bd; --plum: #4b3049; --gold: #e0a544; --ink: #22303a;
+        --grain: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='g' x='0' y='0' width='100%25' height='100%25'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.38 .03' numOctaves='4' seed='9' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .84 0 0 0 0 .83 0 0 0 0 .74 2.6 0 0 0 -1.72'/%3E%3C/filter%3E%3Crect width='420' height='420' filter='url(%23g)'/%3E%3C/svg%3E");
+      }
+      * { box-sizing: border-box; }
+      body { margin: 0; color: var(--ink); background: var(--line); font-family: "Iowan Old Style", "Palatino Linotype", Palatino, "Book Antiqua", Georgia, serif; }
+      #lock {
+        min-height: 100vh;
+        min-height: 100svh;
+        display: grid;
+        grid-template-columns: minmax(0, 1fr);
+        place-items: end center;
+        padding: 20px 16px max(28px, 7svh);
+        background: #8f6430 url("/30/door.jpg") 50% 40% / cover;
+      }
+      form { width: min(400px, 100%); padding: 22px; background: var(--line); clip-path: polygon(0 5px, 100% 0, calc(100% - 5px) 100%, 4px calc(100% - 4px)); }
+      label { display: block; margin-bottom: 8px; font-size: 22px; }
+      .row { display: flex; gap: 8px; }
+      input, button { min-height: 50px; font: inherit; font-size: 18px; border-radius: 0; }
+      input { flex: 1; min-width: 0; padding: 0 12px; color: var(--ink); background: #f3f0e2; border: 2px solid var(--ink); }
+      button { padding: 0 20px; color: #f3f0e2; background: var(--plum); border: 0; cursor: pointer; }
+      button:hover { background: #38223a; }
+      button:disabled { opacity: 0.7; cursor: wait; }
+      :focus-visible { outline: 3px solid #b9492f; outline-offset: 2px; }
+      #message { margin: 10px 0 0; line-height: 1.35; }
+      #message:empty { display: none; }
+      [hidden] { display: none !important; }
+    </style>
+  </head>
+  <body>
+    <main id="lock">
+      <form>
+        <label for="password">Password</label>
+        <div class="row">
+          <input id="password" type="text" required autocomplete="off" autocapitalize="none" autocorrect="off" spellcheck="false" />
+          <button>Enter</button>
+        </div>
+        <p id="message" role="alert"></p>
+      </form>
+    </main>
+    <div id="content" hidden></div>
+    <noscript>This page needs JavaScript to unlock.</noscript>
+
+    <script type="module">
+      const ITERATIONS = 600_000; // Must match scripts/lock-30.mjs.
+      const STORAGE_KEY = "door-30";
+      const lock = document.querySelector("#lock");
+      const content = document.querySelector("#content");
+      const form = document.querySelector("form");
+      const input = document.querySelector("#password");
+      const button = document.querySelector("button");
+      const message = document.querySelector("#message");
+
+      const normalize = (value) => value.toLowerCase().replace(/[^a-z0-9]/g, "");
+
+      const remember = {
+        get() { try { return localStorage.getItem(STORAGE_KEY); } catch { return null; } },
+        set(value) { try { localStorage.setItem(STORAGE_KEY, value); } catch { /* private mode */ } },
+        clear() { try { localStorage.removeItem(STORAGE_KEY); } catch { /* private mode */ } },
+      };
+
+      async function load(file) {
+        const response = await fetch(`/30/${file}`, { cache: "no-cache" });
+        if (!response.ok) throw new Error(`Could not load ${file}`);
+        return new Uint8Array(await response.arrayBuffer());
+      }
+
+      const decrypt = (key, data) =>
+        crypto.subtle.decrypt({ name: "AES-GCM", iv: data.slice(0, 12) }, key, data.slice(12));
+
+      const fromBase64 = (text) => Uint8Array.from(atob(text), (char) => char.charCodeAt(0));
+
+      // The content key is stored once per accepted password.
+      async function openSlot(passwordKey, slots) {
+        for (const slot of slots) {
+          try {
+            const raw = await decrypt(passwordKey, fromBase64(slot));
+            return await crypto.subtle.importKey("raw", raw, "AES-GCM", false, ["decrypt"]);
+          } catch { /* try the next slot */ }
+        }
+        throw new DOMException("No match", "OperationError");
+      }
+
+      async function deriveKey(password, salt) {
+        const material = await crypto.subtle.importKey(
+          "raw", new TextEncoder().encode(password), "PBKDF2", false, ["deriveKey"]
+        );
+        return crypto.subtle.deriveKey(
+          { name: "PBKDF2", hash: "SHA-256", salt, iterations: ITERATIONS },
+          material, { name: "AES-GCM", length: 256 }, false, ["decrypt"]
+        );
+      }
+
+      async function showPhoto(key, image) {
+        try {
+          const bytes = await decrypt(key, await load(image.dataset.photo));
+          image.src = URL.createObjectURL(new Blob([bytes], { type: "image/jpeg" }));
+        } catch (error) {
+          console.error(error);
+        }
+      }
+
+      async function unlock(value) {
+        const password = normalize(value);
+        button.disabled = true;
+        button.textContent = "Opening";
+        message.textContent = "";
+        try {
+          const { salt, slots, body } = JSON.parse(new TextDecoder().decode(await load("content.json")));
+          const key = await openSlot(await deriveKey(password, fromBase64(salt)), slots);
+          const html = new TextDecoder().decode(await decrypt(key, fromBase64(body)));
+          remember.set(password);
+          content.innerHTML = html;
+          content.querySelectorAll("img[data-photo]").forEach((image) => showPhoto(key, image));
+          lock.hidden = true;
+          content.hidden = false;
+          document.title = content.querySelector("[data-title]")?.dataset.title ?? document.title;
+          scrollTo(0, 0);
+        } catch (error) {
+          const wrong = error.name === "OperationError";
+          if (wrong) remember.clear();
+          message.textContent = wrong
+            ? "That's not the password. Try again."
+            : "The page didn't load. Check your connection and try again.";
+          button.disabled = false;
+          button.textContent = "Enter";
+          input.focus();
+        }
+      }
+
+      form.addEventListener("submit", (event) => {
+        event.preventDefault();
+        unlock(input.value);
+      });
+
+      function start() {
+        let fromLink = "";
+        try { fromLink = decodeURIComponent(location.hash.slice(1)); } catch { /* malformed link */ }
+        if (fromLink) history.replaceState(null, "", location.pathname);
+        const password = fromLink || remember.get();
+        if (password) unlock(password);
+      }
+      addEventListener("hashchange", () => { if (content.hidden) start(); });
+      start();
+    </script>
+  </body>
+</html>

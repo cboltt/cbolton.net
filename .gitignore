@@ -22,3 +22,6 @@ dist-ssr
 *.njsproj
 *.sln
 *.sw?
+
+# Unencrypted source for the locked /30 page. Never commit.
+/private
